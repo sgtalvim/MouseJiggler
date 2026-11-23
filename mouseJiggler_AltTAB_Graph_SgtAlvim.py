@@ -1,0 +1,238 @@
+import pyautogui
+import time
+import random
+import os
+import sys
+import threading
+import tkinter as tk
+
+try:
+    import pystray
+    from PIL import Image, ImageDraw
+    _TRAY_AVAILABLE = True
+except Exception:
+    _TRAY_AVAILABLE = False
+
+pyautogui.FAILSAFE = False
+
+# Evento usado para interromper a execução das funções escolhidas.
+stop_event = threading.Event()
+_worker_thread = None
+
+
+def alternar_telas() -> None:
+    """
+    Alterna a tela ativa usando Alt + Tab
+    um número aleatório de vezes.
+    """
+    if stop_event.is_set():
+        return
+    max_alternar = random.randint(1, 5)
+    pyautogui.keyDown('alt')
+
+    for _ in range(1, max_alternar):
+        if stop_event.is_set():
+            break
+        pyautogui.press('tab')
+
+    pyautogui.keyUp('alt')
+
+
+def mover_mouse(duration: float = 5.0, interval: float = 10.0) -> None:
+    """
+    Move o mouse de um lado para o outro
+    entre duas coordenadas.
+    """
+    max_movimentos = random.randint(4, 9)
+
+    for _ in range(1, max_movimentos):
+        if stop_event.is_set():
+            return
+        coords = get_random_coords()
+        pyautogui.moveTo(
+            x=coords[0],
+            y=coords[1],
+            duration=duration
+        )
+        # Pausa interrompível para permitir a parada rápida.
+        passos = max(1, int(interval))
+        for _ in range(passos):
+            if stop_event.is_set():
+                return
+            time.sleep(interval / passos)
+
+
+def get_random_coords() -> []:
+    """
+    Retorna uma lista de coordenadas
+    no formato [x=1980, y=1080]
+    """
+    screen = pyautogui.size()
+    width = screen[0]
+    height = screen[1]
+
+    return [
+        random.randint(100, width - 200),
+        random.randint(100, height - 200)
+    ]
+
+
+def _executar(escolhas, duration: float = 5.0, interval: float = 10.0) -> None:
+    """
+    Executa em loop as funções escolhidas
+    até que stop_event seja sinalizado.
+    """
+    while not stop_event.is_set():
+        if 'alternar' in escolhas and not stop_event.is_set():
+            alternar_telas()
+        if 'mover' in escolhas and not stop_event.is_set():
+            mover_mouse(duration=duration, interval=interval)
+
+
+def _iniciar_janela(root, var_mover, var_alt, status_var, entry_duration, entry_interval) -> None:
+    global _worker_thread
+    if _worker_thread is not None and _worker_thread.is_alive():
+        status_var.set("Já está em execução.")
+        return
+    escolhas = []
+    if var_mover.get():
+        escolhas.append('mover')
+    if var_alt.get():
+        escolhas.append('alternar')
+    if not escolhas:
+        status_var.set("Selecione ao menos uma função.")
+        return
+    try:
+        duration = float(entry_duration.get())
+        interval = float(entry_interval.get())
+    except ValueError:
+        status_var.set("Valores inválidos.")
+        return
+    if duration <= 0 or interval <= 0:
+        status_var.set("Valores devem ser > 0.")
+        return
+    stop_event.clear()
+    _worker_thread = threading.Thread(target=_executar, args=(escolhas, duration, interval), daemon=True)
+    _worker_thread.start()
+    status_var.set("Executando...")
+
+
+def _parar(status_var) -> None:
+    stop_event.set()
+    status_var.set("Parando...")
+
+
+def abrir_janela() -> None:
+    """
+    Abre a janela de configuração/controle
+    para escolher e executar as funções.
+    """
+    global _worker_thread
+    root = tk.Tk()
+    root.title("Mouse Jiggler - SgtAlvim")
+    root.geometry("320x220")
+
+    # Define o ícone da janela quando o arquivo de ícone estiver disponível.
+    try:
+        _base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        _icon_path = os.path.join(_base, "icone.png")
+        if os.path.exists(_icon_path):
+            _icon_img = tk.PhotoImage(file=_icon_path)
+            root.iconphoto(True, _icon_img)
+    except Exception:
+        pass
+
+    tk.Label(root, text="Escolha as funções a executar:").pack(pady=8)
+
+    var_mover = tk.IntVar(value=1)
+    var_alt = tk.IntVar(value=1)
+    tk.Checkbutton(root, text="mover mouse", variable=var_mover).pack(anchor='w', padx=20)
+    tk.Checkbutton(root, text="alternar telas", variable=var_alt).pack(anchor='w', padx=20)
+
+    # Configuração de velocidade (duração do movimento) e intervalo entre movimentos.
+    cfg = tk.Frame(root)
+    cfg.pack(pady=4, padx=20, fill='x')
+    tk.Label(cfg, text="Duração movimento (s):", anchor='w').grid(row=0, column=0, sticky='w')
+    entry_duration = tk.Entry(cfg, width=8)
+    entry_duration.insert(0, "5")
+    entry_duration.grid(row=0, column=1, padx=4)
+    tk.Label(cfg, text="Intervalo entre movimentos (s):", anchor='w').grid(row=1, column=0, sticky='w')
+    entry_interval = tk.Entry(cfg, width=8)
+    entry_interval.insert(0, "10")
+    entry_interval.grid(row=1, column=1, padx=4)
+
+    status_var = tk.StringVar(value="Parado")
+    tk.Label(root, textvariable=status_var).pack(pady=8)
+
+    botoes = tk.Frame(root)
+    botoes.pack(pady=8)
+    tk.Button(botoes, text="Iniciar", width=12,
+              command=lambda: _iniciar_janela(root, var_mover, var_alt, status_var, entry_duration, entry_interval)).pack(side='left', padx=5)
+    tk.Button(botoes, text="Parar", width=12,
+              command=lambda: _parar(status_var)).pack(side='left', padx=5)
+
+    tray_icon = {'obj': None}
+
+    def mostrar_janela():
+        root.deiconify()
+        root.lift()
+        root.focus_force()
+
+    def sair_do_tray():
+        stop_event.set()
+        if tray_icon['obj'] is not None:
+            try:
+                tray_icon['obj'].stop()
+            except Exception:
+                pass
+        root.destroy()
+
+    def minimizar_para_bandeja():
+        root.withdraw()
+        if not _TRAY_AVAILABLE:
+            return
+        if tray_icon['obj'] is None:
+            img = Image.new('RGB', (64, 64), (30, 144, 255))
+            draw = ImageDraw.Draw(img)
+            draw.ellipse((16, 16, 48, 48), fill='white')
+            menu = pystray.Menu(
+                pystray.MenuItem('Mostrar', lambda icon, item: mostrar_janela()),
+                pystray.MenuItem('Sair', lambda icon, item: sair_do_tray()),
+            )
+            icon = pystray.Icon('mousejiggler', img, 'Mouse Jiggler', menu)
+            tray_icon['obj'] = icon
+            threading.Thread(target=icon.run, daemon=True).start()
+
+    def ao_fechar():
+        stop_event.set()
+        if tray_icon['obj'] is not None:
+            try:
+                tray_icon['obj'].stop()
+            except Exception:
+                pass
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", ao_fechar)
+
+    tk.Button(root, text="Minimizar para bandeja", width=20,
+              command=minimizar_para_bandeja).pack(pady=4)
+
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    """
+    Abre a janela de controle do programa.
+    """
+    print('Feche a janela ou use "Parar" para encerrar.')
+    try:
+        abrir_janela()
+    except KeyboardInterrupt:
+        print("\n")
+
+# métodos do PyAutoGUI utilizados:
+# .size() Retorna a largura e a altura da resolução atual da tela.
+# .moveTo(x, y, duration)Move o cursor do mouse para as coordenadas XY ao longo de um determinado período de tempo, em segundos.
+# .keyDown(key)pressiona a tecla e mantém o botão pressionado.
+# .keyUp(key)libera uma tecla que estava pressionada porkeyDown()
+# .keyPress(key)pressiona a tecla indicada e combina, keyDown()seguido porkeyUp()
