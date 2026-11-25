@@ -62,6 +62,28 @@ def mover_mouse(duration: float = 5.0, interval: float = 10.0) -> None:
             time.sleep(interval / passos)
 
 
+def mov_mini_45s() -> None:
+    """
+    Faz um pequeno movimento diagonal do mouse a cada 45 segundos,
+    apenas para evitar o bloqueio da tela.
+    """
+    if stop_event.is_set():
+        return
+    direcao = random.choice([(1, 1), (1, -1), (-1, 1), (-1, -1)])
+    deslocamento = random.randint(5, 15)
+    pyautogui.moveRel(
+        direcao[0] * deslocamento,
+        direcao[1] * deslocamento,
+        duration=0.2
+    )
+    # Espera 45 segundos de forma interrompível.
+    passos = 90
+    for _ in range(passos):
+        if stop_event.is_set():
+            return
+        time.sleep(45 / passos)
+
+
 def get_random_coords() -> []:
     """
     Retorna uma lista de coordenadas
@@ -87,9 +109,11 @@ def _executar(escolhas, duration: float = 5.0, interval: float = 10.0) -> None:
             alternar_telas()
         if 'mover' in escolhas and not stop_event.is_set():
             mover_mouse(duration=duration, interval=interval)
+        if 'mini' in escolhas and not stop_event.is_set():
+            mov_mini_45s()
 
 
-def _iniciar_janela(root, var_mover, var_alt, status_var, entry_duration, entry_interval) -> None:
+def _iniciar_janela(root, var_mover, var_alt, var_mini, status_var, entry_duration, entry_interval) -> None:
     global _worker_thread
     if _worker_thread is not None and _worker_thread.is_alive():
         status_var.set("Já está em execução.")
@@ -99,6 +123,11 @@ def _iniciar_janela(root, var_mover, var_alt, status_var, entry_duration, entry_
         escolhas.append('mover')
     if var_alt.get():
         escolhas.append('alternar')
+    if var_mini.get():
+        escolhas.append('mini')
+    if var_mover.get() and var_alt.get():
+        status_var.set("Escolha apenas uma: Alternar telas ou Mover mouse.")
+        return
     if not escolhas:
         status_var.set("Selecione ao menos uma função.")
         return
@@ -130,7 +159,7 @@ def abrir_janela() -> None:
     global _worker_thread
     root = tk.Tk()
     root.title("Mouse Jiggler - SgtAlvim")
-    root.geometry("320x220")
+    root.geometry("320x245")
 
     # Define o ícone da janela quando o arquivo de ícone estiver disponível.
     try:
@@ -144,10 +173,21 @@ def abrir_janela() -> None:
 
     tk.Label(root, text="Escolha as funções a executar:").pack(pady=8)
 
-    var_mover = tk.IntVar(value=1)
+    var_mover = tk.IntVar(value=0)
     var_alt = tk.IntVar(value=1)
-    tk.Checkbutton(root, text="mover mouse", variable=var_mover).pack(anchor='w', padx=20)
-    tk.Checkbutton(root, text="alternar telas", variable=var_alt).pack(anchor='w', padx=20)
+    var_mini = tk.IntVar(value=0)
+
+    # "Alternar telas" e "Mover mouse" são mutuamente exclusivos:
+    # marcar um desmarca o outro.
+    def _exclusivo(origem, outra):
+        if origem.get():
+            outra.set(0)
+
+    tk.Checkbutton(root, text="Alternar telas", variable=var_alt,
+                   command=lambda: _exclusivo(var_alt, var_mover)).pack(anchor='w', padx=20)
+    tk.Checkbutton(root, text="Mov mini 45s", variable=var_mini).pack(anchor='w', padx=20)
+    tk.Checkbutton(root, text="Mover mouse", variable=var_mover,
+                   command=lambda: _exclusivo(var_mover, var_alt)).pack(anchor='w', padx=20)
 
     # Configuração de velocidade (duração do movimento) e intervalo entre movimentos.
     cfg = tk.Frame(root)
@@ -167,7 +207,7 @@ def abrir_janela() -> None:
     botoes = tk.Frame(root)
     botoes.pack(pady=8)
     tk.Button(botoes, text="Iniciar", width=12,
-              command=lambda: _iniciar_janela(root, var_mover, var_alt, status_var, entry_duration, entry_interval)).pack(side='left', padx=5)
+              command=lambda: _iniciar_janela(root, var_mover, var_alt, var_mini, status_var, entry_duration, entry_interval)).pack(side='left', padx=5)
     tk.Button(botoes, text="Parar", width=12,
               command=lambda: _parar(status_var)).pack(side='left', padx=5)
 

@@ -1,6 +1,6 @@
 # Mouse Jiggler - SgtAlvim
 
-![Mouse Jiggler](icone.png)
+<p align="center"><img src="icone.png" alt="Mouse Jiggler"></p>
 
 [Portuguese version](README.md)
 
@@ -15,7 +15,7 @@ Only moves the mouse to random screen coordinates in a loop, simulating cursor m
 In addition to moving the mouse, it also switches between open windows using `Alt + Tab` a random number of times. Simulates both mouse movement and context switching between applications.
 
 ### `mouseJiggler_AltTAB_Graph_SgtAlvim.py`
-Version with a graphical interface (control window). Lets you choose which functions to run (`mover mouse` and/or `alternar telas`) through checkboxes, and provides the **Start** (starts execution according to the choices) and **Stop** (stops execution of the chosen functions) buttons. Execution runs in the background, keeping the window responsive.
+Version with a graphical interface (control window). Lets you choose which functions to run (`Alternar telas`, `Mov mini 45s` and/or `Mover mouse`) through checkboxes, where only one of `Alternar telas` and `Mover mouse` can be checked at a time, and provides the **Start** (starts execution according to the choices) and **Stop** (stops execution of the chosen functions) buttons. Execution runs in the background, keeping the window responsive.
 
 ## Requirements
 
@@ -34,7 +34,7 @@ python mouseJiggler_AltTAB_SgtAlvim.py
 python mouseJiggler_AltTAB_Graph_SgtAlvim.py
 ```
 
-In the graphical interface script, check the desired functions and click **Start**; click **Stop** to interrupt.
+In the graphical interface script, check the desired functions (only one between `Alternar telas` and `Mover mouse`) and click **Start**; click **Stop** to interrupt.
 
 ## Executables
 
@@ -56,11 +56,13 @@ chmod +x dist/MouseJiggler-linux-x86_64
 ./dist/MouseJiggler-linux-x86_64
 ```
 
-3. In the window, check the desired functions (`mover mouse` and/or `alternar telas`), adjust duration/interval if desired, and click **Start**. Click **Stop** to interrupt.
+3. In the window, check the desired functions (`Alternar telas`, `Mov mini 45s` and/or `Mover mouse`, with `Alternar telas` and `Mover mouse` being mutually exclusive), adjust duration/interval if desired, and click **Start**. Click **Stop** to interrupt.
 
-> Note: the binary was generated on the arm64 architecture. On x86_64 machines, regenerate with PyInstaller or use the Python scripts.
+> Note: each binary only works on its corresponding architecture (arm64 or x86_64). If the executable does not start, check the architecture with `uname -m` or use the Python script.
 
-A Windows executable is also provided in `dist/MouseJiggler.exe` (generated with PyInstaller via Wine).
+A Windows executable is also provided:
+- `dist/MouseJiggler.exe` (x86_64, generated with PyInstaller via Wine)
+
 To regenerate it, run `build_windows.bat` on a Windows machine (with Python installed)
 or use the GitHub Actions workflow in `.github/workflows/build-windows.yml`.
 
