@@ -1,7 +1,8 @@
 import pyautogui
-import time
 import random
+import math
 import os
+import queue
 import sys
 import threading
 import tkinter as tk
@@ -19,6 +20,17 @@ pyautogui.FAILSAFE = False
 stop_event = threading.Event()
 _worker_thread = None
 
+# Fila de ações que precisam rodar na thread principal do Tkinter.
+_ui_queue: "queue.Queue" = queue.Queue()
+
+
+def _agendar(acao) -> None:
+    """
+    Agenda uma ação para ser executada na thread principal do Tkinter.
+    Chamar widgets do Tkinter de outras threads não é seguro.
+    """
+    _ui_queue.put(acao)
+
 
 def alternar_telas() -> None:
     """
@@ -29,13 +41,14 @@ def alternar_telas() -> None:
         return
     max_alternar = random.randint(1, 5)
     pyautogui.keyDown('alt')
-
-    for _ in range(1, max_alternar):
-        if stop_event.is_set():
-            break
-        pyautogui.press('tab')
-
-    pyautogui.keyUp('alt')
+    try:
+        for _ in range(max_alternar):
+            if stop_event.is_set():
+                break
+            pyautogui.press('tab')
+    finally:
+        # Garante que o Alt seja liberado mesmo em caso de erro ou parada.
+        pyautogui.keyUp('alt')
 
 
 def mover_mouse(duration: float = 5.0, interval: float = 10.0) -> None:
@@ -45,7 +58,7 @@ def mover_mouse(duration: float = 5.0, interval: float = 10.0) -> None:
     """
     max_movimentos = random.randint(4, 9)
 
-    for _ in range(1, max_movimentos):
+    for _ in range(max_movimentos):
         if stop_event.is_set():
             return
         coords = get_random_coords()
@@ -54,12 +67,9 @@ def mover_mouse(duration: float = 5.0, interval: float = 10.0) -> None:
             y=coords[1],
             duration=duration
         )
-        # Pausa interrompível para permitir a parada rápida.
-        passos = max(1, int(interval))
-        for _ in range(passos):
-            if stop_event.is_set():
-                return
-            time.sleep(interval / passos)
+        # Espera interrompível: retorna assim que stop_event for sinalizado.
+        if stop_event.wait(interval):
+            return
 
 
 def mov_mini_45s() -> None:
@@ -77,26 +87,26 @@ def mov_mini_45s() -> None:
         duration=0.2
     )
     # Espera 45 segundos de forma interrompível.
-    passos = 90
-    for _ in range(passos):
-        if stop_event.is_set():
-            return
-        time.sleep(45 / passos)
+    stop_event.wait(45)
 
 
-def get_random_coords() -> []:
+def _coordenada(limite: int) -> int:
+    """
+    Escolhe uma coordenada válida, tolerando telas muito pequenas
+    ou sem display (onde o tamanho pode vir zerado).
+    """
+    if limite < 300:
+        return max(0, limite // 2)
+    return random.randint(100, limite - 200)
+
+
+def get_random_coords() -> list:
     """
     Retorna uma lista de coordenadas
     no formato [x=1980, y=1080]
     """
     screen = pyautogui.size()
-    width = screen[0]
-    height = screen[1]
-
-    return [
-        random.randint(100, width - 200),
-        random.randint(100, height - 200)
-    ]
+    return [_coordenada(int(screen[0])), _coordenada(int(screen[1]))]
 
 
 def _executar(escolhas, duration: float = 5.0, interval: float = 10.0) -> None:
@@ -113,6 +123,30 @@ def _executar(escolhas, duration: float = 5.0, interval: float = 10.0) -> None:
             mov_mini_45s()
 
 
+def _executar_seguro(escolhas, duration: float, interval: float, status_var) -> None:
+    """
+    Executa o loop de trabalho e devolve o controle da interface
+    mesmo quando ocorre um erro na thread de execução.
+    """
+    global _worker_thread
+    erro = None
+    try:
+        _executar(escolhas, duration=duration, interval=interval)
+    except Exception as exc:
+        erro = exc
+    finally:
+        stop_event.set()
+        _worker_thread = None
+
+        def _finalizar():
+            if erro is not None:
+                status_var.set(f"Parado (erro: {erro})")
+            else:
+                status_var.set("Parado")
+
+        _agendar(_finalizar)
+
+
 def _iniciar_janela(root, var_mover, var_alt, var_mini, status_var, entry_duration, entry_interval) -> None:
     global _worker_thread
     if _worker_thread is not None and _worker_thread.is_alive():
@@ -125,8 +159,8 @@ def _iniciar_janela(root, var_mover, var_alt, var_mini, status_var, entry_durati
         escolhas.append('alternar')
     if var_mini.get():
         escolhas.append('mini')
-    if var_mover.get() and var_alt.get():
-        status_var.set("Escolha apenas uma: Alternar telas ou Mover mouse.")
+    if var_mover.get() and var_mini.get():
+        status_var.set("Escolha apenas uma: Mov mini 45s ou Mover mouse.")
         return
     if not escolhas:
         status_var.set("Selecione ao menos uma função.")
@@ -137,16 +171,26 @@ def _iniciar_janela(root, var_mover, var_alt, var_mini, status_var, entry_durati
     except ValueError:
         status_var.set("Valores inválidos.")
         return
+    if not math.isfinite(duration) or not math.isfinite(interval):
+        status_var.set("Valores inválidos.")
+        return
     if duration <= 0 or interval <= 0:
         status_var.set("Valores devem ser > 0.")
         return
     stop_event.clear()
-    _worker_thread = threading.Thread(target=_executar, args=(escolhas, duration, interval), daemon=True)
+    _worker_thread = threading.Thread(
+        target=_executar_seguro,
+        args=(escolhas, duration, interval, status_var),
+        daemon=True
+    )
     _worker_thread.start()
     status_var.set("Executando...")
 
 
 def _parar(status_var) -> None:
+    if _worker_thread is None or not _worker_thread.is_alive():
+        status_var.set("Parado")
+        return
     stop_event.set()
     status_var.set("Parando...")
 
@@ -156,7 +200,6 @@ def abrir_janela() -> None:
     Abre a janela de configuração/controle
     para escolher e executar as funções.
     """
-    global _worker_thread
     root = tk.Tk()
     root.title("Mouse Jiggler - SgtAlvim")
     root.geometry("320x245")
@@ -166,10 +209,12 @@ def abrir_janela() -> None:
         _base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
         _icon_path = os.path.join(_base, "icone.png")
         if os.path.exists(_icon_path):
-            _icon_img = tk.PhotoImage(file=_icon_path)
-            root.iconphoto(True, _icon_img)
-    except Exception:
-        pass
+            # Mantém a referência viva enquanto a janela existir.
+            root._icon_img = tk.PhotoImage(file=_icon_path)
+            root.iconphoto(True, root._icon_img)
+    except Exception as exc:
+        if sys.stderr is not None:
+            print(f"Aviso: não foi possível carregar o ícone: {exc}", file=sys.stderr)
 
     tk.Label(root, text="Escolha as funções a executar:").pack(pady=8)
 
@@ -177,17 +222,17 @@ def abrir_janela() -> None:
     var_alt = tk.IntVar(value=1)
     var_mini = tk.IntVar(value=0)
 
-    # "Alternar telas" e "Mover mouse" são mutuamente exclusivos:
-    # marcar um desmarca o outro.
+    # "Mov mini 45s" e "Mover mouse" são mutuamente exclusivos:
+    # marcar um desmarca o outro. "Alternar telas" é independente.
     def _exclusivo(origem, outra):
         if origem.get():
             outra.set(0)
 
-    tk.Checkbutton(root, text="Alternar telas", variable=var_alt,
-                   command=lambda: _exclusivo(var_alt, var_mover)).pack(anchor='w', padx=20)
-    tk.Checkbutton(root, text="Mov mini 45s", variable=var_mini).pack(anchor='w', padx=20)
+    tk.Checkbutton(root, text="Alternar telas", variable=var_alt).pack(anchor='w', padx=20)
+    tk.Checkbutton(root, text="Mov mini 45s", variable=var_mini,
+                   command=lambda: _exclusivo(var_mini, var_mover)).pack(anchor='w', padx=20)
     tk.Checkbutton(root, text="Mover mouse", variable=var_mover,
-                   command=lambda: _exclusivo(var_mover, var_alt)).pack(anchor='w', padx=20)
+                   command=lambda: _exclusivo(var_mover, var_mini)).pack(anchor='w', padx=20)
 
     # Configuração de velocidade (duração do movimento) e intervalo entre movimentos.
     cfg = tk.Frame(root)
@@ -212,13 +257,54 @@ def abrir_janela() -> None:
               command=lambda: _parar(status_var)).pack(side='left', padx=5)
 
     tray_icon = {'obj': None}
+    ativo = {'flag': True}
+
+    def _processar_fila():
+        """Executa na thread principal as ações pedidas por outras threads."""
+        if not ativo['flag']:
+            return
+        try:
+            while True:
+                acao = _ui_queue.get_nowait()
+                try:
+                    acao()
+                except Exception:
+                    pass
+        except queue.Empty:
+            pass
+        root.after(100, _processar_fila)
+
+    root.after(100, _processar_fila)
 
     def mostrar_janela():
         root.deiconify()
         root.lift()
         root.focus_force()
 
-    def sair_do_tray():
+    def _imagem_bandeja():
+        _base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        _caminho = os.path.join(_base, "icone.png")
+        if os.path.exists(_caminho):
+            try:
+                return Image.open(_caminho).convert('RGBA').resize((64, 64))
+            except Exception:
+                pass
+        img = Image.new('RGB', (64, 64), (30, 144, 255))
+        ImageDraw.Draw(img).ellipse((16, 16, 48, 48), fill='white')
+        return img
+
+    def _criar_bandeja():
+        menu = pystray.Menu(
+            pystray.MenuItem('Mostrar', lambda icon, item: _agendar(mostrar_janela), default=True),
+            pystray.MenuItem('Sair', lambda icon, item: _agendar(fechar_aplicacao)),
+        )
+        icon = pystray.Icon('mousejiggler', _imagem_bandeja(), 'Mouse Jiggler', menu)
+        tray_icon['obj'] = icon
+        threading.Thread(target=icon.run, daemon=True).start()
+
+    def fechar_aplicacao():
+        # Sempre executada na thread principal do Tkinter.
+        ativo['flag'] = False
         stop_event.set()
         if tray_icon['obj'] is not None:
             try:
@@ -228,31 +314,14 @@ def abrir_janela() -> None:
         root.destroy()
 
     def minimizar_para_bandeja():
-        root.withdraw()
         if not _TRAY_AVAILABLE:
+            status_var.set("Bandeja indisponível (pystray/Pillow não instalados).")
             return
         if tray_icon['obj'] is None:
-            img = Image.new('RGB', (64, 64), (30, 144, 255))
-            draw = ImageDraw.Draw(img)
-            draw.ellipse((16, 16, 48, 48), fill='white')
-            menu = pystray.Menu(
-                pystray.MenuItem('Mostrar', lambda icon, item: mostrar_janela()),
-                pystray.MenuItem('Sair', lambda icon, item: sair_do_tray()),
-            )
-            icon = pystray.Icon('mousejiggler', img, 'Mouse Jiggler', menu)
-            tray_icon['obj'] = icon
-            threading.Thread(target=icon.run, daemon=True).start()
+            _criar_bandeja()
+        root.withdraw()
 
-    def ao_fechar():
-        stop_event.set()
-        if tray_icon['obj'] is not None:
-            try:
-                tray_icon['obj'].stop()
-            except Exception:
-                pass
-        root.destroy()
-
-    root.protocol("WM_DELETE_WINDOW", ao_fechar)
+    root.protocol("WM_DELETE_WINDOW", fechar_aplicacao)
 
     tk.Button(root, text="Minimizar para bandeja", width=20,
               command=minimizar_para_bandeja).pack(pady=4)

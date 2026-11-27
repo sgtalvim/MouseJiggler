@@ -15,7 +15,7 @@ Apenas move o mouse para coordenadas aleatórias da tela em loop, simulando movi
 Além de mover o mouse, também alterna entre as janelas abertas usando `Alt + Tab` um número aleatório de vezes. Simula tanto movimento do mouse quanto troca de contexto entre aplicativos.
 
 ### `mouseJiggler_AltTAB_Graph_SgtAlvim.py`
-Versão com interface gráfica (janela de controle). Permite escolher quais funções executar (`Alternar telas`, `Mov mini 45s` e/ou `Mover mouse`) por meio de caixas de seleção, sendo que apenas uma entre `Alternar telas` e `Mover mouse` pode ficar marcada por vez, e oferece os botões **Iniciar** (inicia a execução conforme as escolhas) e **Parar** (interrompe a execução das funções escolhidas). A execução ocorre em segundo plano, mantendo a janela responsiva.
+Versão com interface gráfica (janela de controle). Permite escolher quais funções executar (`Alternar telas`, `Mov mini 45s` e/ou `Mover mouse`) por meio de caixas de seleção, sendo que apenas uma entre `Mov mini 45s` e `Mover mouse` pode ficar marcada por vez (`Alternar telas` é independente das demais), e oferece os botões **Iniciar** (inicia a execução conforme as escolhas) e **Parar** (interrompe a execução das funções escolhidas). A execução ocorre em segundo plano, mantendo a janela responsiva.
 
 ## Requisitos
 
@@ -34,7 +34,7 @@ python mouseJiggler_AltTAB_SgtAlvim.py
 python mouseJiggler_AltTAB_Graph_SgtAlvim.py
 ```
 
-No script com interface gráfica, marque as funções desejadas (apenas uma entre `Alternar telas` e `Mover mouse`) e clique em **Iniciar**; clique em **Parar** para interromper.
+No script com interface gráfica, marque as funções desejadas (apenas uma entre `Mov mini 45s` e `Mover mouse`) e clique em **Iniciar**; clique em **Parar** para interromper.
 
 ## Executáveis
 
@@ -56,7 +56,7 @@ chmod +x dist/MouseJiggler-linux-x86_64
 ./dist/MouseJiggler-linux-x86_64
 ```
 
-3. Na janela, marque as funções desejadas (`Alternar telas`, `Mov mini 45s` e/ou `Mover mouse`, sendo `Alternar telas` e `Mover mouse` mutuamente exclusivas), ajuste duração/intervalo se quiser, e clique em **Iniciar**. Clique em **Parar** para interromper.
+3. Na janela, marque as funções desejadas (`Alternar telas`, `Mov mini 45s` e/ou `Mover mouse`, sendo `Mov mini 45s` e `Mover mouse` mutuamente exclusivas), ajuste duração/intervalo se quiser, e clique em **Iniciar**. Clique em **Parar** para interromper.
 
 > Observação: cada binário funciona apenas na arquitetura correspondente (arm64 ou x86_64). Se o executável não iniciar, confira a arquitetura com `uname -m` ou use o script Python.
 
@@ -65,6 +65,14 @@ Um executável Windows também é fornecido:
 
 Para regenerá-lo, execute `build_windows.bat` em uma máquina Windows (com Python instalado)
 ou utilize o workflow do GitHub Actions em `.github/workflows/build-windows.yml`.
+
+## Autor
+
+**CLAUDIO ALVIM DE PAIVA**
+
+Repositório: https://github.com/sgtalvim/MouseJiggler
+
+No executável Windows (`dist/MouseJiggler.exe`), essas informações aparecem em **Propriedades → Detalhes** (Nome da empresa, Direitos autorais e Comentários).
 
 ## Observação
 

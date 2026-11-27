@@ -1,7 +1,6 @@
 import pyautogui
 import time
 import random
-import sys
 
 pyautogui.FAILSAFE = False
 
@@ -12,7 +11,7 @@ def mover_mouse() -> None:
     """
     max_movimentos = random.randint(4, 9)
     
-    for _ in range(1, max_movimentos):
+    for _ in range(max_movimentos):
         coords = get_random_coords()
         pyautogui.moveTo(
             x=coords[0], 
@@ -22,19 +21,23 @@ def mover_mouse() -> None:
         time.sleep(10)
     
 
-def get_random_coords() -> []:
+def _coordenada(limite: int) -> int:
+    """
+    Escolhe uma coordenada válida, tolerando telas muito pequenas
+    ou sem display (onde o tamanho pode vir zerado).
+    """
+    if limite < 300:
+        return max(0, limite // 2)
+    return random.randint(100, limite - 200)
+
+
+def get_random_coords() -> list:
     """
     Retorna uma lista de coordenadas
     no formato [x=1980, y=1080]
     """
     screen = pyautogui.size()
-    width = screen[0]
-    height = screen[1]
-    
-    return [
-        random.randint(100, width - 200),
-        random.randint(100, height - 200)
-    ]
+    return [_coordenada(int(screen[0])), _coordenada(int(screen[1]))]
 
 
 if __name__ == "__main__":
@@ -46,7 +49,6 @@ if __name__ == "__main__":
     try:
         while True:
             mover_mouse()
-            sys.stdout.flush()
     except KeyboardInterrupt:
         print("\n")
 

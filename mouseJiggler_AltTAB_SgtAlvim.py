@@ -1,7 +1,6 @@
 import pyautogui
 import time
 import random
-import sys
 
 pyautogui.FAILSAFE = False
 
@@ -12,12 +11,13 @@ def alternar_telas() -> None:
     um número aleatório de vezes.
     """
     max_alternar = random.randint(1, 5)
-    pyautogui.keyDown('alt') 
-    
-    for _ in range(1, max_alternar):
-        pyautogui.press('tab')     
-     
-    pyautogui.keyUp('alt')   
+    pyautogui.keyDown('alt')
+    try:
+        for _ in range(max_alternar):
+            pyautogui.press('tab')
+    finally:
+        # Garante que o Alt seja liberado mesmo com Ctrl-C ou erro.
+        pyautogui.keyUp('alt')
 
 
 def mover_mouse() -> None:
@@ -26,8 +26,8 @@ def mover_mouse() -> None:
     entre duas coordenadas.
     """
     max_movimentos = random.randint(4, 9)
-    
-    for _ in range(1, max_movimentos):
+
+    for _ in range(max_movimentos):
         coords = get_random_coords()
         pyautogui.moveTo(
             x=coords[0], 
@@ -37,19 +37,23 @@ def mover_mouse() -> None:
         time.sleep(10)
     
 
-def get_random_coords() -> []:
+def _coordenada(limite: int) -> int:
+    """
+    Escolhe uma coordenada válida, tolerando telas muito pequenas
+    ou sem display (onde o tamanho pode vir zerado).
+    """
+    if limite < 300:
+        return max(0, limite // 2)
+    return random.randint(100, limite - 200)
+
+
+def get_random_coords() -> list:
     """
     Retorna uma lista de coordenadas
     no formato [x=1980, y=1080]
     """
     screen = pyautogui.size()
-    width = screen[0]
-    height = screen[1]
-    
-    return [
-        random.randint(100, width - 200),
-        random.randint(100, height - 200)
-    ]
+    return [_coordenada(int(screen[0])), _coordenada(int(screen[1]))]
 
 
 if __name__ == "__main__":
@@ -62,7 +66,6 @@ if __name__ == "__main__":
         while True:
             alternar_telas()
             mover_mouse()
-            sys.stdout.flush()
     except KeyboardInterrupt:
         print("\n")
 
