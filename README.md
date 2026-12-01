@@ -15,7 +15,7 @@ Apenas move o mouse para coordenadas aleatórias da tela em loop, simulando movi
 Além de mover o mouse, também alterna entre as janelas abertas usando `Alt + Tab` um número aleatório de vezes. Simula tanto movimento do mouse quanto troca de contexto entre aplicativos.
 
 ### `mouseJiggler_AltTAB_Graph_SgtAlvim.py`
-Versão com interface gráfica (janela de controle). Permite escolher quais funções executar (`Alternar telas`, `Mov mini 45s` e/ou `Mover mouse`) por meio de caixas de seleção, sendo que apenas uma entre `Mov mini 45s` e `Mover mouse` pode ficar marcada por vez (`Alternar telas` é independente das demais), e oferece os botões **Iniciar** (inicia a execução conforme as escolhas) e **Parar** (interrompe a execução das funções escolhidas). A execução ocorre em segundo plano, mantendo a janela responsiva.
+Versão com interface gráfica (janela de controle). Permite escolher quais funções executar (`Alternar telas`, `Mov mini 45s` e/ou `Mover mouse`) por meio de caixas de seleção, sendo que apenas uma entre `Mov mini 45s` e `Mover mouse` pode ficar marcada por vez (`Alternar telas` é independente das demais), e oferece os botões **Iniciar** (inicia a execução conforme as escolhas) e **Parar** (interrompe a execução das funções escolhidas). Quando `Alternar telas` é a única função marcada, ela é executada a cada 30 segundos; quando marcada junto de outra opção, as funções escolhidas são executadas juntas no mesmo intervalo (45 segundos com `Mov mini 45s` e o intervalo configurado com `Mover mouse`). A execução ocorre em segundo plano, mantendo a janela responsiva.
 
 ## Requisitos
 

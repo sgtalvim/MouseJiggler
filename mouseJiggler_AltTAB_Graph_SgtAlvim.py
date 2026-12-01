@@ -51,31 +51,24 @@ def alternar_telas() -> None:
         pyautogui.keyUp('alt')
 
 
-def mover_mouse(duration: float = 5.0, interval: float = 10.0) -> None:
+def mover_mouse(duration: float = 5.0) -> None:
     """
-    Move o mouse de um lado para o outro
-    entre duas coordenadas.
+    Move o mouse para uma coordenada aleatória.
     """
-    max_movimentos = random.randint(4, 9)
-
-    for _ in range(max_movimentos):
-        if stop_event.is_set():
-            return
-        coords = get_random_coords()
-        pyautogui.moveTo(
-            x=coords[0],
-            y=coords[1],
-            duration=duration
-        )
-        # Espera interrompível: retorna assim que stop_event for sinalizado.
-        if stop_event.wait(interval):
-            return
+    if stop_event.is_set():
+        return
+    coords = get_random_coords()
+    pyautogui.moveTo(
+        x=coords[0],
+        y=coords[1],
+        duration=duration
+    )
 
 
 def mov_mini_45s() -> None:
     """
-    Faz um pequeno movimento diagonal do mouse a cada 45 segundos,
-    apenas para evitar o bloqueio da tela.
+    Faz um pequeno movimento diagonal do mouse,
+    usado a cada 45 segundos para evitar o bloqueio da tela.
     """
     if stop_event.is_set():
         return
@@ -86,8 +79,6 @@ def mov_mini_45s() -> None:
         direcao[1] * deslocamento,
         duration=0.2
     )
-    # Espera 45 segundos de forma interrompível.
-    stop_event.wait(45)
 
 
 def _coordenada(limite: int) -> int:
@@ -111,16 +102,25 @@ def get_random_coords() -> list:
 
 def _executar(escolhas, duration: float = 5.0, interval: float = 10.0) -> None:
     """
-    Executa em loop as funções escolhidas
+    Executa em loop as funções escolhidas, todas no mesmo ciclo,
     até que stop_event seja sinalizado.
     """
     while not stop_event.is_set():
-        if 'alternar' in escolhas and not stop_event.is_set():
+        if 'alternar' in escolhas:
             alternar_telas()
-        if 'mover' in escolhas and not stop_event.is_set():
-            mover_mouse(duration=duration, interval=interval)
-        if 'mini' in escolhas and not stop_event.is_set():
+        if 'mini' in escolhas:
             mov_mini_45s()
+            # "Alternar telas", quando marcada junto, segue este mesmo período.
+            periodo = 45.0
+        elif 'mover' in escolhas:
+            mover_mouse(duration=duration)
+            # "Alternar telas", quando marcada junto, segue este mesmo período.
+            periodo = interval
+        else:
+            # "Alternar telas" sozinha repete a cada 30 segundos.
+            periodo = 30.0
+        if stop_event.wait(periodo):
+            break
 
 
 def _executar_seguro(escolhas, duration: float, interval: float, status_var) -> None:
