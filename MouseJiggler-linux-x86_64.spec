@@ -5,7 +5,7 @@ a = Analysis(
     ['mouseJiggler_AltTAB_Graph_SgtAlvim.py'],
     pathex=[],
     binaries=[('/tmp/pyx86/python/lib/libtcl9.0.so', '.'), ('/tmp/pyx86/python/lib/libtcl9tk9.0.so', '.')],
-    datas=[('/tmp/pyx86/python/lib/tcl9.0', 'tcl9.0'), ('/tmp/pyx86/python/lib/tk9.0', 'tk9.0'), ('icone.png', '.')],
+    datas=[('icone.png', '.'), ('/tmp/pyx86/python/lib/tcl9.0', 'tcl9.0'), ('/tmp/pyx86/python/lib/tk9.0', 'tk9.0')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

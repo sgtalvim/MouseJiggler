@@ -20,6 +20,34 @@ pyautogui.FAILSAFE = False
 stop_event = threading.Event()
 _worker_thread = None
 
+# Flags do Windows para manter a sessão ativa.
+_ES_CONTINUOUS = 0x80000000
+_ES_SYSTEM_REQUIRED = 0x00000001
+_ES_DISPLAY_REQUIRED = 0x00000002
+
+
+def _manter_sessao_ativa(ativo: bool) -> None:
+    """
+    Impede que o Windows desligue o monitor, ative o protetor de tela
+    ou bloqueie a sessão enquanto o programa estiver executando.
+
+    Mover o cursor com o PyAutoGUI não conta como atividade do usuário
+    para o Windows, por isso é necessário avisar o sistema explicitamente.
+    O estado vale para a thread que fez a chamada.
+    """
+    if sys.platform != 'win32':
+        return
+    try:
+        import ctypes
+        if ativo:
+            flags = _ES_CONTINUOUS | _ES_SYSTEM_REQUIRED | _ES_DISPLAY_REQUIRED
+        else:
+            flags = _ES_CONTINUOUS
+        ctypes.windll.kernel32.SetThreadExecutionState(flags)
+    except Exception:
+        # Em sistemas sem a API disponível, apenas segue sem o bloqueio.
+        pass
+
 # Fila de ações que precisam rodar na thread principal do Tkinter.
 _ui_queue: "queue.Queue" = queue.Queue()
 
@@ -105,22 +133,26 @@ def _executar(escolhas, duration: float = 5.0, interval: float = 10.0) -> None:
     Executa em loop as funções escolhidas, todas no mesmo ciclo,
     até que stop_event seja sinalizado.
     """
-    while not stop_event.is_set():
-        if 'alternar' in escolhas:
-            alternar_telas()
-        if 'mini' in escolhas:
-            mov_mini_45s()
-            # "Alternar telas", quando marcada junto, segue este mesmo período.
-            periodo = 45.0
-        elif 'mover' in escolhas:
-            mover_mouse(duration=duration)
-            # "Alternar telas", quando marcada junto, segue este mesmo período.
-            periodo = interval
-        else:
-            # "Alternar telas" sozinha repete a cada 30 segundos.
-            periodo = 30.0
-        if stop_event.wait(periodo):
-            break
+    _manter_sessao_ativa(True)
+    try:
+        while not stop_event.is_set():
+            if 'alternar' in escolhas:
+                alternar_telas()
+            if 'mini' in escolhas:
+                mov_mini_45s()
+                # "Alternar telas", quando marcada junto, segue este mesmo período.
+                periodo = 45.0
+            elif 'mover' in escolhas:
+                mover_mouse(duration=duration)
+                # "Alternar telas", quando marcada junto, segue este mesmo período.
+                periodo = interval
+            else:
+                # "Alternar telas" sozinha repete a cada 30 segundos.
+                periodo = 30.0
+            if stop_event.wait(periodo):
+                break
+    finally:
+        _manter_sessao_ativa(False)
 
 
 def _executar_seguro(escolhas, duration: float, interval: float, status_var) -> None:
